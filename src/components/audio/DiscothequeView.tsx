@@ -82,7 +82,7 @@ export const DiscothequeView = ({ currentBookTitle, deck, exportDirectory, onPla
     setEraseError(null);
     let latest: LibraryConfig | null = null;
     try {
-      for (const track of targets) latest = await deleteLibraryAudioTrack(disc.id, track.index, exportDirectory);
+      for (const track of targets) latest = await deleteLibraryAudioTrack(disc.id, track.index, exportDirectory ?? undefined);
     } catch (reason: unknown) {
       setEraseError(messageOf(reason));
     } finally {
@@ -136,7 +136,7 @@ export const DiscothequeView = ({ currentBookTitle, deck, exportDirectory, onPla
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p className="text-xs text-[#a99a83]">{[frenchCount(tracks.length, "piste gravée", "pistes gravées"), albumDuration(tracks)].filter(Boolean).join(" · ")}</p>
                 {casting && <span className={badgeClass}>{casting}</span>}
-                <button type="button" disabled={erasing} title="Supprimer l’album" onClick={() => { void erase(tracks, `Supprimer définitivement l’album « ${bookLabel(disc)} » ? Les ${frenchCount(tracks.length, "fichier audio", "fichiers audio")} seront effacés du disque.`); }} className={`${eraseClass} ml-auto py-1 font-cinzel text-[10px] tracking-wider uppercase`}><Trash2 size={13} /> Supprimer l’album</button>
+                <button type="button" disabled={erasing || !exportDirectory} title={eraseHint ?? "Supprimer l’album"} onClick={() => { void erase(tracks, `Supprimer définitivement l’album « ${bookLabel(disc)} » ? Les ${frenchCount(tracks.length, "fichier audio", "fichiers audio")} seront effacés du disque.`); }} className={`${eraseClass} ml-auto py-1 font-cinzel text-[10px] tracking-wider uppercase`}><Trash2 size={13} /> Supprimer l’album</button>
               </div>
             </header>
             {eraseError && <p role="alert" className="text-xs text-[#d28b75]">{eraseError}</p>}
@@ -146,7 +146,7 @@ export const DiscothequeView = ({ currentBookTitle, deck, exportDirectory, onPla
                 <li key={entry.index} className="flex items-stretch gap-1">
                   <TrackCard entry={entry} current={entry.index === deckIndex} onSelect={() => play(entry.index)} />
                   <button type="button" aria-label={`Exporter l’enregistrement ${entry.title}`} title="Exporter l'enregistrement" onClick={() => void exportTrack(entry)} className={eraseClass}><Download size={16} /></button>
-                  <button type="button" aria-label={`Supprimer l’enregistrement ${entry.title}`} title="Supprimer l’enregistrement" disabled={erasing} onClick={() => { void erase([entry], `Supprimer définitivement l’enregistrement « ${entry.title} » ? Le fichier audio sera effacé du disque.`); }} className={eraseClass}><Trash2 size={16} /></button>
+                  <button type="button" aria-label={`Supprimer l’enregistrement ${entry.title}`} title={eraseHint ?? "Supprimer l’enregistrement"} disabled={erasing || !exportDirectory} onClick={() => { void erase([entry], `Supprimer définitivement l’enregistrement « ${entry.title} » ? Le fichier audio sera effacé du disque.`); }} className={eraseClass}><Trash2 size={16} /></button>
                 </li>
               ))}
             </ol>

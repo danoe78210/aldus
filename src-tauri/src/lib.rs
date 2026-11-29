@@ -482,6 +482,8 @@ pub fn run() {
             library::get_audio_consent,
             library::save_audio_consent,
             library::start_audio_engine,
+            library::audio_engine_installed,
+            library::download_audio_engine,
             library::list_book_audio_chapters,
             library::get_book_chapter_text,
             library::generate_book_audio,

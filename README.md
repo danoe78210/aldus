@@ -1,6 +1,6 @@
 # ❦ ALDUS : Atelier du Livre Moderne
 
-![Version 1.4.12](https://img.shields.io/badge/version-1.4.12-d4af37)
+![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-d4af37)
 
 > *« Festina Lente »* — Hâte-toi lentement.
 
@@ -40,6 +40,26 @@ la typographie humaniste.
 - **Le Pressoir Final :** tirage cérémoniel en trois temps (encrage, serrage, massicotage) et export
   vers les formes d'édition validées — PDF d'impression prêt-à-imprimer (gabarit KDP), ePub 3
   reflowable, gabarit de jaquette.
+
+---
+
+## ✨ Nouveautés de la version 1.0.0 — Édition Définitive de l'Atelier
+
+- **Scriptorium plein écran :** le Banc III s'efface en une salle d'écriture
+  immersive (portail plein écran, transition 250 ms, même état `writingText` que
+  l'Écritoire) ; gabarits de feuille au choix — Colonne 760 px / Grand Feuillet
+  1060 px.
+- **Machine à Écrire Vénitienne :** rouleau à interligne dégagé (2.5), double
+  tringle de laiton à fleurons d'arrêt `❖`, chariot-astrolabe d'orfèvrerie 76×44
+  (pignons d'horlogerie tournants, cadran de marge à aiguille carmin, poinçon `✦`
+  articulé avec micro-étincelle), clochette laiton retentissant 8 caractères
+  avant la marge, et mesure `(cursorX, cursorY)` au pixel près par miroir DOM.
+- **Focus Paragraphe :** estompage des lignes voisines — seul le paragraphe
+  courant reste en pleine opacité.
+- **Aperçu Composé :** bascule d'un clic vers la Feuille Composée interprétée
+  (titres d'apparat Cormorant/Cinzel, filets ornementaux, exergues à filet
+  latéral, paragraphes justifiés à retrait de première ligne) ; double-clic pour
+  rééditer le Markdown brut.
 
 ---
 
@@ -85,9 +105,9 @@ moteur local.
 
 ---
 
-## 📥 Téléchargements & Installation (v1.4.0)
+## 📥 Téléchargements & Installation (v1.0.0)
 
-Téléchargez Aldus depuis la [Release GitHub v1.4.0](https://github.com/danoe78210/aldus/releases/tag/v1.4.0) :
+Téléchargez Aldus depuis la [Release GitHub v1.0.0](https://github.com/danoe78210/aldus/releases/tag/v1.0.0) :
 
 - **Windows (64 bits) :** installateur `.exe` ou paquet `.msi` dans les assets de la release.
 - **macOS (Intel et Apple Silicon) :** image disque universelle `.dmg` dans les assets de la release.

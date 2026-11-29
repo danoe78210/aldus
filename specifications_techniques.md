@@ -6,6 +6,25 @@
 
 ---
 
+## 0. Édition v1.0.0 — État livré du dépôt
+
+- **Scriptorium** (`src/components/scriptorium/`) : `ScriptoriumModal` portalisé
+  (`createPortal`, `z-[9999]`), Machine à Écrire mesurée au pixel près
+  (`#caret-marker`, miroir `measureCaret`), chariot-astrolabe SVG en laiton
+  (pignons rotatifs `rotate(cursorX * 3deg)`, cadran de marge `dialAngle`,
+  poinçon `✦`), Focus Paragraphe (miroir à opacité réduite) et Aperçu Composé
+  (`react-markdown` + `remark-gfm`) ; outils : `ScriptoriumToolbar`,
+  `useTypewriterScroll`, `useMechanicalSound` (sonnette `playBell`).
+- **Charte Dark Atelier** : feuille `#181614` (Nuit Vénitienne) / `#faf8f4`
+  (Grand Vélin), texte `#e2dbce` / `#1c1917`, curseurs `#d4af37` / `#8f6e2b`,
+  titres `#f3e5ab` / `#70531c`, filets d'or `#d4af37`.
+- **Bundle autonome** : `externalBin` (`aldus-audio-server`, `ffmpeg`) et
+  ressources définis dans `tauri.sidecar.conf.json` ; script de forge
+  `scripts/build_windows_audio_sidecars.ps1` (CI) ; binaires suffixés
+  `-x86_64-pc-windows-msvc.exe` rangés dans `src-tauri/binaries/`.
+
+---
+
 ## 1. Stack & outils
 
 | Couche | Technologie |

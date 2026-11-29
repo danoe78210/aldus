@@ -182,6 +182,12 @@ export interface AudioInitProgressPayload {
   error?: string;
 }
 
+export interface AudioEngineDownloadProgress {
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+}
+
 export interface UpdateStatus {
   available: boolean;
   latestVersion: string;

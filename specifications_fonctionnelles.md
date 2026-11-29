@@ -5,6 +5,33 @@
 
 ---
 
+## 0. Édition v1.0.0 — Édition Définitive de l'Atelier
+
+La version **1.0.0** scelle le socle livrable de l'atelier :
+
+- **Scriptorium plein écran** : le Banc III s'ouvre dans une salle de composition
+  immersive (portail plein écran, transition 250 ms, même état `writingText` et
+  sauvegarde automatique que l'Écritoire). Gabarits de feuille au choix : Colonne
+  (760 px) ou Grand Feuillet (1060 px), marges horizontales généreuses (3.5 rem).
+- **Machine à Écrire Vénitienne** : rouleau à interligne dégagé (2.5), double
+  tringle de laiton à fleurons d'arrêt `❖`, chariot-astrolabe d'orfèvrerie
+  (pignons d'horlogerie tournants, cadran de marge à aiguille carmin, poinçon
+  `✦` articulé avec micro-étincelle), clochette laiton déclenchée à 8 caractères
+  de la marge, mesure `(cursorX, cursorY)` au pixel près par miroir DOM
+  (`#caret-marker`).
+- **Focus Paragraphe** : le calque miroir estompe les lignes voisines ; seul le
+  paragraphe courant garde l'opacité pleine.
+- **Aperçu Composé** : bascule en un clic vers la Feuille Composée interprétée
+  (titres d'apparat Cormorant/Cinzel en or `#f3e5ab` ou bronze `#70531c`,
+  italiques/gras Markdown, filets ornementaux de séparation de scène, exergues à
+  filet latéral doré, paragraphes justifiés à retrait de 1.5 rem) ; double-clic
+  ou second clic sur le bouton pour rééditer le Markdown brut.
+- **Autonomie du bundle** : l'installeur embarque les sidecars locaux
+  (`aldus-audio-server` XTTS v2 + FFmpeg sur `127.0.0.1:8020`) et ne requiert
+  aucune configuration externe (zéro Python, zéro FFmpeg système).
+
+---
+
 ## 1. Identité & vision
 
 **Nom officiel** : *Aldus — Atelier du Livre Moderne*.
@@ -233,7 +260,7 @@ DOCX fournissent leurs titres et chapitres; un PDF textuel constitue un seul
 segment. Les éléments structurels (couverture, titre, sommaire, mentions
 légales) et les parasites évidents sont écartés.
 
-Dans le MSI Windows 1.4.7, Aldus démarre automatiquement les sidecars XTTS v2 et
+Dans le MSI Windows 1.0.0, Aldus démarre automatiquement les sidecars XTTS v2 et
 FFmpeg; aucun Python, FFmpeg ni réglage du `PATH` système n'est requis. Au
 premier démarrage, l'assistant présente la CPML et exige une acceptation
 explicite avant de télécharger les poids du modèle. Dès le clic d'acceptation,

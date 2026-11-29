@@ -136,6 +136,10 @@ export const StudioAudioView = ({ exportDirectory, onPickExportDirectory }: Stud
             error={engine.voiceError}
             onRetry={() => { void engine.retry(); }}
             onOpenSetup={() => engine.setSetupOpen(true)}
+            engineInstalled={engine.engineInstalled}
+            installing={engine.installing}
+            installPercent={engine.installPercent}
+            onInstallEngine={() => { void engine.installEngine(); }}
           />
           <VoiceInventory voices={engine.voices} previewingId={engine.previewingId} onPreview={(id) => { void engine.preview(id); }} />
           {engine.previewError && <p role="alert" className="text-xs text-[#d28b75]">{engine.previewError}</p>}

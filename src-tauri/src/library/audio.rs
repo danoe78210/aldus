@@ -1,6 +1,7 @@
 use super::metadata;
 use super::{read_config, write_config, AudioChapter, AudioEdition, Book, BurnMode, BurnRole, CastingRoleKind, TrackBurn, VoiceCasting};
 use chrono::{SecondsFormat, Utc};
+use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fs::File;
@@ -12,6 +13,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
+use tokio::io::AsyncWriteExt;
 use zip::ZipArchive;
 
 const DEFAULT_TTS_ENDPOINT: &str = "http://127.0.0.1:8020";
@@ -19,6 +21,13 @@ const MAX_TTS_SEGMENT_CHARS: usize = 200;
 pub(super) const AUDIO_INIT_TIMEOUT: Duration = Duration::from_secs(900);
 const SYNTHESIS_TIMEOUT: Duration = Duration::from_secs(180);
 const SIDECAR_STARTUP_TIMEOUT: Duration = Duration::from_secs(60);
+/// Sous-dossier application dédié au moteur audio autonome téléchargé à la demande.
+const ENGINE_DIRECTORY: &str = "engine";
+/// Archive autonome du moteur audio (serveur XTTS v2 + FFmpeg) publiée sur GitHub Releases.
+const AUDIO_ENGINE_DOWNLOAD_URL: &str =
+    "https://github.com/danoe78210/aldus/releases/latest/download/aldus-audio-engine-win64.zip";
+/// Binaires attendus dans l'archive (et dans `engine/` une fois installés).
+const ENGINE_EXECUTABLES: [&str; 2] = ["aldus-audio-server.exe", "ffmpeg.exe"];
 
 fn chapter_timeout(segment_count: usize) -> Duration {
     SYNTHESIS_TIMEOUT * u32::try_from(segment_count).unwrap_or(1)
@@ -141,6 +150,166 @@ pub fn emit_audio_init_failure(app: &tauri::AppHandle, error: &str) {
     ) {
         log::warn!("Unable to emit audio init failure event: {emit_error}");
     }
+}
+
+/// Progression d'un téléchargement du moteur audio (événement `audio:engine-download-progress`).
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioEngineDownloadProgress {
+    pub percent: u32,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
+}
+
+/// Émet la progression du téléchargement du moteur audio (échec d'émission ignoré).
+pub fn emit_engine_download_progress(
+    app: &tauri::AppHandle,
+    downloaded_bytes: u64,
+    total_bytes: u64,
+) {
+    let percent = if total_bytes > 0 {
+        ((downloaded_bytes as f64 / total_bytes as f64) * 100.0).min(100.0) as u32
+    } else {
+        0
+    };
+    let _ = app.emit(
+        "audio:engine-download-progress",
+        AudioEngineDownloadProgress {
+            percent,
+            downloaded_bytes,
+            total_bytes,
+        },
+    );
+}
+
+/// Dossier `engine/` de l'application (`%LOCALAPPDATA%\net.danoe.aldus\engine` sous Windows).
+pub fn engine_directory(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let data_dir = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|error| format!("Dossier Aldus local introuvable : {error}"))?;
+    std::fs::create_dir_all(&data_dir)
+        .map_err(|error| format!("Création du dossier Aldus local impossible : {error}"))?;
+    Ok(data_dir.join(ENGINE_DIRECTORY))
+}
+
+/// Le moteur audio autonome est-il déjà installé (les deux binaires présents) ?
+pub fn engine_binaries_present(app: &tauri::AppHandle) -> Result<bool, String> {
+    let directory = engine_directory(app)?;
+    Ok(ENGINE_EXECUTABLES
+        .iter()
+        .all(|executable| directory.join(executable).is_file()))
+}
+
+/// Extrait `aldus-audio-server.exe` et `ffmpeg.exe` de l'archive ZIP dans `engine/`,
+/// de façon atomique : décompression dans un dossier `.tmp` puis renommage final.
+fn extract_engine_archive(zip_path: &Path, directory: &Path) -> Result<(), String> {
+    let file = File::open(zip_path)
+        .map_err(|error| format!("Ouverture de l'archive du moteur audio impossible : {error}"))?;
+    let mut archive = ZipArchive::new(file)
+        .map_err(|error| format!("Archive du moteur audio invalide : {error}"))?;
+
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    let temporary = directory.join(format!(".extract-{stamp}.tmp"));
+    std::fs::create_dir_all(&temporary)
+        .map_err(|error| format!("Dossier temporaire de décompression impossible : {error}"))?;
+
+    let mut extracted = BTreeSet::new();
+    for index in 0..archive.len() {
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|error| format!("Entrée d'archive illisible : {error}"))?;
+        let name = entry.name().to_string();
+        let file_name = name.rsplit(['/', '\\']).next().unwrap_or("");
+        let Some(executable) = ENGINE_EXECUTABLES
+            .iter()
+            .find(|expected| file_name.eq_ignore_ascii_case(expected))
+        else {
+            continue;
+        };
+        let destination = temporary.join(executable);
+        let mut output = File::create(&destination)
+            .map_err(|error| format!("Écriture de « {executable} » impossible : {error}"))?;
+        std::io::copy(&mut entry, &mut output)
+            .map_err(|error| format!("Décompression de « {executable} » impossible : {error}"))?;
+        extracted.insert(executable.to_string());
+    }
+
+    let missing: Vec<&str> = ENGINE_EXECUTABLES
+        .iter()
+        .copied()
+        .filter(|executable| !extracted.contains(*executable))
+        .collect();
+    if !missing.is_empty() {
+        let _ = std::fs::remove_dir_all(&temporary);
+        return Err(format!(
+            "Archive du moteur audio incomplète — binaires manquants : {}.",
+            missing.join(", ")
+        ));
+    }
+
+    // Promulgation atomique vers le dossier `engine/` final.
+    for executable in ENGINE_EXECUTABLES {
+        let destination = directory.join(executable);
+        let _ = std::fs::remove_file(&destination);
+        let origin = temporary.join(executable);
+        std::fs::rename(&origin, &destination)
+            .map_err(|error| format!("Installation de « {executable} » impossible : {error}"))?;
+    }
+    let _ = std::fs::remove_dir_all(&temporary);
+    let _ = std::fs::remove_file(zip_path);
+    Ok(())
+}
+
+/// Télécharge le moteur audio autonome (`aldus-audio-engine-win64.zip`) depuis les
+/// Releases GitHub, émet la progression (`audio:engine-download-progress`) puis
+/// l'extrait atomiquement dans `%LOCALAPPDATA%\net.danoe.aldus\engine\`.
+pub async fn download_audio_engine_impl(app: &tauri::AppHandle) -> Result<(), String> {
+    let directory = engine_directory(app)?;
+    std::fs::create_dir_all(&directory)
+        .map_err(|error| format!("Création du dossier du moteur audio impossible : {error}"))?;
+
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|error| format!("Client de téléchargement impossible : {error}"))?;
+    let response = client
+        .get(AUDIO_ENGINE_DOWNLOAD_URL)
+        .send()
+        .await
+        .map_err(|error| format!("Téléchargement du moteur audio impossible : {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "Téléchargement du moteur audio refusé (HTTP {}).",
+            response.status()
+        ));
+    }
+
+    let zip_path = directory.join("aldus-audio-engine-wip.zip");
+    let total_bytes = response.content_length().unwrap_or(0);
+    let mut stream = response.bytes_stream();
+    let mut file = tokio::fs::File::create(&zip_path).await.map_err(|error| {
+        format!("Création de l'archive temporaire impossible : {error}")
+    })?;
+    let mut downloaded_bytes = 0u64;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk
+            .map_err(|error| format!("Lecture du flux de téléchargement impossible : {error}"))?;
+        file.write_all(&chunk)
+            .await
+            .map_err(|error| format!("Écriture de l'archive impossible : {error}"))?;
+        downloaded_bytes = downloaded_bytes.saturating_add(chunk.len() as u64);
+        emit_engine_download_progress(app, downloaded_bytes, total_bytes);
+    }
+    file.flush()
+        .await
+        .map_err(|error| format!("Finalisation de l'archive impossible : {error}"))?;
+    drop(file);
+
+    extract_engine_archive(&zip_path, &directory)
 }
 
 fn audio_config_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -302,19 +471,40 @@ pub async fn ensure_bundled_engine(app: &tauri::AppHandle) -> Result<(), String>
             })?;
         }
 
-        let ffmpeg_command = app
-            .shell()
-            .sidecar("ffmpeg")
-            .map_err(|error| format!("Sidecar FFmpeg introuvable : {error}"))?;
-        let ffmpeg_command: Command = ffmpeg_command.into();
-        let ffmpeg_path = ffmpeg_command.get_program().to_string_lossy().into_owned();
+        // Résolution des binaires : moteur autonome local (`engine/`) en priorité,
+        // puis repli sur les sidecars Tauri (ancien MSI « tout inclus »).
+        let engine_local = engine_binaries_present(app)?;
+        let ffmpeg_path;
+        let server_command;
+        if engine_local {
+            let directory = engine_directory(app)?;
+            ffmpeg_path = directory.join("ffmpeg.exe");
+            server_command =
+                app.shell().command(directory.join("aldus-audio-server.exe"));
+        } else {
+            let ffmpeg_sidecar = app.shell().sidecar("ffmpeg").map_err(|error| {
+                format!(
+                    "Le moteur audio n'est pas installé et aucun sidecar n'est disponible \
+                     (FFmpeg) — utilisez « Télécharger et installer le moteur audio » : {error}"
+                )
+            })?;
+            let ffmpeg_sidecar: Command = ffmpeg_sidecar.into();
+            ffmpeg_path =
+                PathBuf::from(ffmpeg_sidecar.get_program().to_string_lossy().into_owned());
+            server_command = app.shell().sidecar("aldus-audio-server").map_err(|error| {
+                format!(
+                    "Le moteur audio n'est pas installé et aucun sidecar n'est disponible \
+                     (XTTS) — utilisez « Télécharger et installer le moteur audio » : {error}"
+                )
+            })?;
+        }
         *engine
             .ffmpeg_path
             .lock()
-            .map_err(|_| "État du sidecar FFmpeg indisponible.")? = Some(PathBuf::from(&ffmpeg_path));
-        let ffmpeg_dir = Path::new(&ffmpeg_path)
+            .map_err(|_| "État du moteur FFmpeg indisponible.")? = Some(ffmpeg_path.clone());
+        let ffmpeg_dir = ffmpeg_path
             .parent()
-            .ok_or("Chemin du sidecar FFmpeg invalide.")?;
+            .ok_or("Chemin du binaire FFmpeg invalide.")?;
         let mut path_entries = vec![ffmpeg_dir.to_string_lossy().into_owned()];
         if let Some(existing_path) = std::env::var_os("PATH") {
             path_entries.extend(std::env::split_paths(&existing_path).map(|path| {
@@ -324,10 +514,7 @@ pub async fn ensure_bundled_engine(app: &tauri::AppHandle) -> Result<(), String>
         let process_path = std::env::join_paths(path_entries)
             .map_err(|error| format!("PATH du moteur audio invalide : {error}"))?;
 
-        let (mut events, child) = app
-            .shell()
-            .sidecar("aldus-audio-server")
-            .map_err(|error| format!("Sidecar XTTS introuvable : {error}"))?
+        let (mut events, child) = server_command
             .current_dir(&data_dir)
             .env("ALDUS_LOCAL_DATA_DIR", &data_dir)
             .env("ALDUS_FFMPEG_PATH", &ffmpeg_path)

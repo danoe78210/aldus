@@ -16,7 +16,7 @@
             Id="*"
             Name="{{product_name}}"
             UpgradeCode="{{upgrade_code}}"
-            Language="!(loc.TauriLanguage)"
+            Language="1036"
             Manufacturer="{{manufacturer}}"
             Version="{{version}}">
 
@@ -26,7 +26,7 @@
                  Languages="0"
                  Compressed="yes"
                  InstallScope="perMachine"
-                 SummaryCodepage="!(loc.TauriCodepage)"/>
+                 SummaryCodepage="1252"/>
 
         <!-- https://docs.microsoft.com/en-us/windows/win32/msi/reinstallmode -->
         <!-- reinstall all files; rewrite all registry entries; reinstall all shortcuts -->
@@ -59,8 +59,11 @@
         <WixVariable Id="WixUILicenseRtf" Value="{{license}}" />
         {{/if}}
 
-        <Icon Id="ProductIcon" SourceFile="{{icon_path}}"/>
-        <Property Id="ARPPRODUCTICON" Value="ProductIcon" />
+        <!-- Icône officielle du produit (emblème en bronze d'Aldus) : le gabarit
+             reçoit `{{icon_path}}` (chemin vers icons/icon.ico injecté par Tauri)
+             et l'icône est associée à l'entrée « Applications et fonctionnalités ». -->
+        <Icon Id="ProductICO" SourceFile="{{icon_path}}"/>
+        <Property Id="ARPPRODUCTICON" Value="ProductICO" />
         <Property Id="ARPNOREPAIR" Value="yes" Secure="yes" />      <!-- Remove repair -->
         <SetProperty Id="ARPNOMODIFY" Value="1" After="InstallValidate" Sequence="execute"/>
 
@@ -200,9 +203,10 @@
                     Name="{{product_name}}"
                     Description="Runs {{product_name}}"
                     Target="[!Path]"
-                    Icon="ProductIcon"
+                    Icon="ProductICO"
                     WorkingDirectory="INSTALLDIR">
                     <ShortcutProperty Key="System.AppUserModel.ID" Value="{{bundle_id}}"/>
+                    <ShortcutProperty Key="IconResource" Value="{{icon_path}},0"/>
                 </Shortcut>
                 <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall"/>
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Start Menu Shortcut" Type="integer" Value="1" KeyPath="yes"/>

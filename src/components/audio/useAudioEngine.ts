@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AudioConfig, AudioVoice } from "../../types";
-import { getAudioConsent, libraryCoverUrl, listAudioVoices, listenAudioInitProgress, previewVoice, saveAudioConsent, startAudioEngine } from "../../utils/libraryApi";
+import { downloadAudioEngine, getAudioConsent, isAudioEngineInstalled, libraryCoverUrl, listenAudioEngineDownloadProgress, listAudioVoices, listenAudioInitProgress, previewVoice, saveAudioConsent, startAudioEngine } from "../../utils/libraryApi";
 
 export const INACTIVE_TTS_MESSAGE = "Le moteur vocal local est inactif. Veuillez lancer le wrapper TTS sur le port 8020 ou configurer ALDUS_TTS_URL.";
 
@@ -19,6 +19,10 @@ export const useAudioEngine = () => {
   const [setupOpen, setSetupOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  /** Le moteur audio autonome est-il présent localement (`engine/`) ou en sidecar ? */
+  const [engineInstalled, setEngineInstalled] = useState<boolean | null>(null);
+  const [installing, setInstalling] = useState(false);
+  const [installPercent, setInstallPercent] = useState<number | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => () => player.current?.pause(), []);
@@ -52,7 +56,22 @@ export const useAudioEngine = () => {
           return;
         }
         shouldOfferSetup = config.engine_mode === "external";
-        const available = config.engine_mode === "integrated" ? await startAudioEngine() : await listAudioVoices();
+        let available: AudioVoice[] = [];
+        if (config.engine_mode === "integrated") {
+          const installed = await isAudioEngineInstalled();
+          if (!active) return;
+          setEngineInstalled(installed);
+          if (!installed) {
+            setVoices([]);
+            setVoiceId("");
+            setVoiceError("Le moteur audio n'est pas encore installé sur cette machine.");
+            setInitPercent(null);
+            return;
+          }
+          available = await startAudioEngine();
+        } else {
+          available = await listAudioVoices();
+        }
         if (!active) return;
         if (available.length === 0) {
           setVoices([]);
@@ -93,7 +112,18 @@ export const useAudioEngine = () => {
   const retry = useCallback(async () => {
     setChecking(true);
     try {
-      adopt(engineMode === "integrated" ? await startAudioEngine() : await listAudioVoices());
+      if (engineMode === "integrated") {
+        const installed = await isAudioEngineInstalled();
+        setEngineInstalled(installed);
+        if (!installed) {
+          setVoiceError("Le moteur audio n'est pas encore installé. Utilisez « Télécharger et installer le moteur audio » (~500 Mo).");
+          setSetupOpen(false);
+          return;
+        }
+        adopt(await startAudioEngine());
+      } else {
+        adopt(await listAudioVoices());
+      }
       setSetupOpen(false);
     } catch (reason) {
       setVoiceError(messageOf(reason));
@@ -110,11 +140,40 @@ export const useAudioEngine = () => {
       setCpmlAccepted(true);
       setEngineMode("integrated");
       setVoiceError(null);
+      const installed = await isAudioEngineInstalled();
+      setEngineInstalled(installed);
+      if (!installed) {
+        return;
+      }
       adopt(await startAudioEngine());
     } catch (reason) {
       setVoiceError(messageOf(reason));
     } finally {
       setChecking(false);
+    }
+  }, [adopt]);
+
+  /** Télécharge le moteur audio autonome (XTTS v2 + FFmpeg) avec progression temps réel. */
+  const installEngine = useCallback(async () => {
+    setInstalling(true);
+    setInstallPercent(0);
+    setVoiceError(null);
+    try {
+      const stopProgress = await listenAudioEngineDownloadProgress((progress) => {
+        setInstallPercent(progress.percent);
+      });
+      try {
+        await downloadAudioEngine();
+      } finally {
+        stopProgress?.();
+      }
+      setEngineInstalled(true);
+      adopt(await startAudioEngine());
+    } catch (reason) {
+      setVoiceError(messageOf(reason));
+    } finally {
+      setInstalling(false);
+      setInstallPercent(null);
     }
   }, [adopt]);
 
@@ -135,5 +194,5 @@ export const useAudioEngine = () => {
     }
   }, []);
 
-  return { voices, voiceId, setVoiceId, voiceError, setVoiceError, checking, initPercent, engineMode, cpmlAccepted, setupOpen, setSetupOpen, retry, acceptAndStart, preview, previewingId, previewError };
+  return { voices, voiceId, setVoiceId, voiceError, setVoiceError, checking, initPercent, engineMode, cpmlAccepted, setupOpen, setSetupOpen, retry, acceptAndStart, installEngine, engineInstalled, installing, installPercent, preview, previewingId, previewError };
 };

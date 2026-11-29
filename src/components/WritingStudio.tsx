@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { BookOpen, Check, CircleHelp, Feather, FilePlus2, Loader2, X } from "lucide-react";
+import { BookOpen, Check, CircleHelp, Feather, FilePlus2, Loader2, Maximize2, X } from "lucide-react";
 import { useStudio } from "./StudioContext";
+import { ScriptoriumModal } from "./scriptorium/ScriptoriumModal";
 
 const TYPOGRAPHIC_INSERTIONS = [
   { label: "« »", title: "Insérer des guillemets français", before: "«\u00a0", after: "\u00a0»" },
@@ -102,6 +103,37 @@ export const WritingEditor: React.FC = () => {
   const [creating, setCreating] = useState(false);
   const [newChapterName, setNewChapterName] = useState("");
   const [creatingChapter, setCreatingChapter] = useState(false);
+  const [scriptoriumOpen, setScriptoriumOpen] = useState(false);
+
+  /** Ferme le Scriptorium et rend le focus au feuillet III (l'éditeur principal). */
+  const handleScriptoriumClose = useCallback(() => {
+    setScriptoriumOpen(false);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  }, []);
+
+  // Raccourcis d'ouverture : `Ctrl+Shift+F` ou `F11` (`preventDefault` compris).
+  // Écoute en phase capture et interrompt la propagation pour `F11` afin de
+  // neutraliser la bascule plein écran de fenêtre de `TopBar` (même touche).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const fullScreenCombo =
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        (event.key === "F" || event.key === "f");
+      if (!fullScreenCombo && event.key !== "F11") return;
+      event.preventDefault();
+      if (event.key === "F11") event.stopImmediatePropagation();
+      setScriptoriumOpen((open) => {
+        const next = !open;
+        if (!next) {
+          window.requestAnimationFrame(() => textareaRef.current?.focus());
+        }
+        return next;
+      });
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
+  }, []);
 
   const insertAtSelection = (before: string, after: string) => {
     const area = textareaRef.current;
@@ -165,6 +197,16 @@ export const WritingEditor: React.FC = () => {
         >
           <CircleHelp size={15} /> Le Manuel du Scribe
         </button>
+        <button
+          type="button"
+          onClick={() => setScriptoriumOpen(true)}
+          disabled={!writingChapter || writingLoading}
+          title="Entrer dans le Scriptorium (Plein Écran) — Ctrl+Shift+F"
+          aria-label="Entrer dans le Scriptorium (Plein Écran) — Ctrl+Shift+F"
+          className="flex items-center gap-1.5 rounded-sm border border-[#8f6e2b]/80 px-2.5 py-1.5 text-xs text-[#d4af37] transition-colors hover:bg-[#d4af37]/10 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Maximize2 size={15} /> Plein Écrit
+        </button>
       </header>
 
       {!sourceConfig.directory && (
@@ -225,6 +267,14 @@ export const WritingEditor: React.FC = () => {
         className="min-h-0 flex-1 resize-none rounded-sm border border-[#3a3022] bg-[#13110f] p-4 font-sans text-sm leading-7 text-[#f0eadf] placeholder:text-[#766d60] focus:border-[#d4af37] focus:outline-none"
       />
       {manualOpen && <MarkdownManual onClose={() => setManualOpen(false)} />}
+      {scriptoriumOpen && (
+        <ScriptoriumModal
+          value={writingText}
+          onChange={onWritingTextChange}
+          chapterName={writingChapter}
+          onClose={handleScriptoriumClose}
+        />
+      )}
     </div>
   );
 };

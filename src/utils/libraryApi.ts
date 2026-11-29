@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import type { AudioChapterChoice, AudioConfig, AudioGenerationProgress, AudioInitProgressPayload, AudioVoice, Book, ChapterAdaptation, LibraryConfig, PodcastLine, ScannedBook, Shelf, ShelfId, UpdateStatus, VoiceCasting } from "../types";
+import type { AudioChapterChoice, AudioConfig, AudioEngineDownloadProgress, AudioGenerationProgress, AudioInitProgressPayload, AudioVoice, Book, ChapterAdaptation, LibraryConfig, PodcastLine, ScannedBook, Shelf, ShelfId, UpdateStatus, VoiceCasting } from "../types";
 import { invokeCommand, isInvokeAvailable, listenEvent } from "./tauri";
 
 const STORAGE_KEY = "aldus-library";
@@ -212,6 +212,17 @@ export const saveAudioConsent = (accepted: boolean): Promise<AudioConfig> =>
 
 export const startAudioEngine = (): Promise<AudioVoice[]> =>
   invokeCommand<AudioVoice[]>("start_audio_engine");
+
+export const isAudioEngineInstalled = (): Promise<boolean> =>
+  invokeCommand<boolean>("audio_engine_installed");
+
+export const downloadAudioEngine = (): Promise<void> =>
+  invokeCommand<void>("download_audio_engine");
+
+export const listenAudioEngineDownloadProgress = (
+  handler: (progress: AudioEngineDownloadProgress) => void,
+): Promise<(() => void) | null> =>
+  listenEvent<AudioEngineDownloadProgress>("audio:engine-download-progress", handler);
 
 export const listenAudioInitProgress = (
   handler: (progress: AudioInitProgressPayload) => void,

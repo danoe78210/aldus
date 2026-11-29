@@ -925,6 +925,16 @@ pub async fn list_audio_voices(app: tauri::AppHandle) -> Result<Vec<audio::Audio
 }
 
 #[tauri::command]
+pub fn audio_engine_installed(app: tauri::AppHandle) -> Result<bool, String> {
+    audio::engine_binaries_present(&app)
+}
+
+#[tauri::command]
+pub async fn download_audio_engine(app: tauri::AppHandle) -> Result<(), String> {
+    audio::download_audio_engine_impl(&app).await
+}
+
+#[tauri::command]
 pub async fn list_book_audio_chapters(
     app: tauri::AppHandle,
     book_id: String,

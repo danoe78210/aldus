@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "keystrokes": [
+    "keystroke-1.wav",
+    "keystroke-2.wav",
+    "keystroke-3.wav",
+    "keystroke-4.wav",
+    "keystroke-5.wav",
+    "keystroke-6.wav"
+  ],
+  "space": "key-space.wav",
+  "enter": "key-enter-bell.wav"
+}
