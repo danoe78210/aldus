@@ -69,18 +69,18 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: 'Aldus ${{ github.ref_name }}'
           releaseBody: |
-            ## Aldus 1.4.12 — Le Salon de lecture et l'Oratoire parachevés
+            ## Aldus v1.0.0 — Édition Définitive de l'Atelier
 
-            - Oratoire : transcription du manuscrit en script de podcast (Narrateur / Dialogues, incises élaguées, respirations, table phonétique), synthèse locale sur `127.0.0.1:8020`, assemblage FFmpeg, Discothèque et console à bande aux vu-mètres réactifs.
-            - Salon de lecture : double page permanente, tournage de page 3D, curseur « Chapitre X · Page Y », césures françaises, lettrines, papiers Atelier Sombre et Vélin Naturel.
-            - Les PDF se lisent dans le Salon, texte recomposé.
-            - Dépendances mises à jour : `npm audit` sans vulnérabilité.
+            Édition définitive d'Aldus :
+            - **Scriptorium plein écran** : salle de composition immersive (portail plein écran, transition 250 ms), Machine à Écrire Vénitienne au chariot-astrolabe d'orfèvrerie (pignons rotatifs, cadran de marge carmin, poinçon ✦), Focus Paragraphe et Aperçu Composé (Feuille Composée interprétée).
+            - **Installeur Windows MSI en français** : langue 1036 / codepage 1252, charte Dark Atelier (panneau ébène, bandeau vélin, texte `#191919`), icône officielle en bronze (`ARPPRODUCTICON`).
+            - **Moteur audio à la demande** : l'installeur reste léger ; XTTS v2 + FFmpeg sont téléchargés depuis les Releases après acceptation CPML, avec progression temps réel, puis déployés dans `%LOCALAPPDATA%\net.danoe.aldus\engine\`.
 
             ### Captures
-            - [Oratoire — transcription](https://github.com/danoe78210/aldus/blob/v1.4.12/docs/assets/01-oratoire-studio-transcription.png)
-            - [Salon de lecture — Atelier Sombre](https://github.com/danoe78210/aldus/blob/v1.4.12/docs/assets/03-salon-lecture-double-page-sombre.png)
+            - [Oratoire — transcription](https://github.com/danoe78210/aldus/blob/v1.0.0/docs/assets/01-oratoire-studio-transcription.png)
+            - [Salon de lecture — Atelier Sombre](https://github.com/danoe78210/aldus/blob/v1.0.0/docs/assets/03-salon-lecture-double-page-sombre.png)
 
-            Voir [CHANGELOG.md](https://github.com/danoe78210/aldus/blob/v1.4.12/CHANGELOG.md).
+            Voir [CHANGELOG.md](https://github.com/danoe78210/aldus/blob/v1.0.0/CHANGELOG.md).
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
